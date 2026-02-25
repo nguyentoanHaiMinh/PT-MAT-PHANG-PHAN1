@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Oxyz Mastery v12.0 - Fix Double Answers</title>
+    <script>
+        window.MathJax = { tex: { inlineMath: [['$', '$']] } };
+    </script>
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    <style>
+        :root { --p: #1a73e8; --s: #28a745; --d: #dc3545; --bg: #f8f9fa; }
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: var(--bg); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .card { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.08); width: 100%; max-width: 720px; border: 1px solid #eee; }
+        .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #f1f3f4; padding-bottom: 20px; margin-bottom: 25px; }
+        .title { color: var(--p); margin: 0; font-size: 1.4rem; font-weight: 800; }
+        .stats-pill { background: #f1f3f4; padding: 8px 16px; border-radius: 50px; display: flex; gap: 15px; font-weight: 600; color: #5f6368; font-size: 0.85rem; }
+        .q-tag { color: var(--p); font-weight: 700; font-size: 0.8rem; text-transform: uppercase; margin-bottom: 15px; display: block; border-left: 4px solid var(--p); padding-left: 10px; }
+        .question { font-size: 1.25rem; color: #202124; margin-bottom: 30px; line-height: 1.6; min-height: 60px; }
+        .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .opt-btn { 
+            background: #fff; border: 1px solid #dadce0; border-radius: 12px; padding: 20px; 
+            text-align: left; cursor: pointer; font-size: 1.05rem; transition: all 0.2s;
+            display: flex; align-items: center; min-height: 70px;
+        }
+        .opt-btn:hover:not(:disabled) { border-color: var(--p); background: #f4f8ff; }
+        .opt-label { font-weight: 800; margin-right: 12px; color: var(--p); width: 25px; }
+        .correct { background: var(--s) !important; color: white !important; border-color: var(--s) !important; font-weight: bold; }
+        .wrong { background: var(--d) !important; color: white !important; border-color: var(--d) !important; }
+        .next-btn { 
+            width: 100%; padding: 18px; background: var(--p); color: white; border: none; 
+            border-radius: 12px; font-weight: 800; cursor: pointer; display: none; font-size: 1.1rem; margin-top: 30px;
+        }
+        @media (max-width: 600px) { .options-grid { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="card">
+    <div class="header">
+        <h2 class="title">LUYỆN TẬP PTMP OXYZ - 12MH</h2>
+        <div class="stats-pill">
+            <span>Đã làm: <span id="total-done">0</span></span>
+            <span>Đúng: <span id="right-done" style="color:var(--s)">0</span></span>
+        </div>
+    </div>
+    
+    <span id="type-display" class="q-tag">DẠNG 1: VECTƠ PHÁP TUYẾN</span>
+    <div id="text" class="question">Đang chuẩn bị...</div>
+    
+    <div id="opts" class="options-grid"></div>
+    
+    <button id="next-btn" class="next-btn" onclick="nextQuestion()">CÂU TIẾP THEO ➔</button>
+</div>
+
+<script>
+const U = {
+    r: (a, b) => Math.floor(Math.random() * (b - a + 1)) + a,
+    rnz: (a, b) => { let n = 0; while(n === 0) n = U.r(a, b); return n; },
+    pick: (arr) => arr[U.r(0, arr.length - 1)],
+    shuf: (arr) => arr.sort(() => Math.random() - 0.5),
+    name: () => U.pick(['M','N','P','A','B','C','E','F']),
+    fmt: (a, b, c, d) => {
+        let s = "";
+        const t = (v, l, f) => {
+            if (v === 0) return "";
+            let sn = v > 0 ? (f ? "" : "+") : "-";
+            let av = Math.abs(v);
+            return sn + (av === 1 ? "" : av) + l;
+        };
+        s += t(a, "x", true); s += t(b, "y", s === ""); s += t(c, "z", s === "");
+        if (d !== 0) s += (d > 0 ? "+" : "-") + Math.abs(d);
+        return (s === "" ? "0" : s) + "=0";
+    }
+};
+
+let currentIdx = 0;
+let correctLabel = "";
+let total = 0, right = 0;
+
+const Lib = [
+    // 1. VTPT
+    () => {
+        const m = Math.random(); let a, b, c, d = U.r(-9,9);
+        if(m < 0.4) { a = U.rnz(-5,5); b = U.rnz(-5,5); c = U.rnz(-5,5);
+            return { q: `Tìm một vectơ pháp tuyến của mặt phẳng $(P): ${U.fmt(a,b,c,d)}$`, a: `\\vec{n}=(${a};${b};${c})`, o: [`\\vec{n}=(${b};${a};${c})`, `\\vec{n}=(${a};${b};0)`, `\\vec{n}=(${a};${-b};${c})`] };
+        } else if(m < 0.7) { a = U.rnz(-3,3); b = U.rnz(-3,3); c = U.rnz(-3,3); let k = U.pick([-1,2,3]);
+            return { q: `Vectơ nào sau đây là một VTPT của $(P): ${U.fmt(a,b,c,d)}$?`, a: `\\vec{n}=(${a*k};${b*k};${c*k})`, o: [`\\vec{n}=(${a};${b};${-c})`, `\\vec{n}=(${b};${a};${c})`, `\\vec{n}=(${a};${b};0)`] };
+        } else { let co = [U.rnz(-5,5), U.rnz(-5,5), 0]; U.shuf(co); [a,b,c] = co;
+            return { q: `Vectơ pháp tuyến của mặt phẳng $(P): ${U.fmt(a,b,c,d)}$ là:`, a: `\\vec{n}=(${a};${b};${c})`, o: [`\\vec{n}=(${a===0?1:0};${b===0?1:0};${c===0?1:0})`, `\\vec{n}=(${b};${a};${c})`, `\\vec{n}=(${a};${b};1)`] };
+        }
+    },
+    // 2. Điểm & VTPT
+    () => {
+        let p = [U.r(-4,4), U.r(-4,4), U.r(-4,4)], n = Math.random() < 0.5 ? [U.rnz(-3,3), U.rnz(-3,3), U.rnz(-3,3)] : [U.rnz(-3,3), 0, U.rnz(-3,3)];
+        U.shuf(n); let d = -(n[0]*p[0]+n[1]*p[1]+n[2]*p[2]);
+        return { q: `Mặt phẳng qua $${U.name()}(${p.join(';')})$ và có VTPT $\\vec{n}=(${n.join(';')})$ có phương trình là:`, a: U.fmt(n[0],n[1],n[2],d), o: [U.fmt(n[0],n[1],n[2],-d), U.fmt(n[1],n[0],n[2],d), U.fmt(n[0],0,n[2],d)] };
+    },
+    // 3. Trung trực
+    () => {
+        let A = [U.r(-2,2)*2, U.r(-2,2)*2, 0], B = [0, 0, U.r(1,3)*2];
+        let I = A.map((v,i)=>(v+B[i])/2), n = A.map((v,i)=>v-B[i]), d = -(n[0]*I[0]+n[1]*I[1]+n[2]*I[2]);
+        return { q: `Phương trình mặt phẳng trung trực của đoạn thẳng $AB$ với $A(${A.join(';')}), B(${B.join(';')})$ là:`, a: U.fmt(n[0],n[1],n[2],d), o: [U.fmt(n[0],n[1],n[2],-d), U.fmt(n[1],n[0],n[2],d), "x+y+z=0"] };
+    },
+    // 4. Đoạn chắn
+    () => {
+        let v = [U.rnz(-5,5), U.rnz(-5,5), U.rnz(-5,5)];
+        return { q: `Mặt phẳng đi qua ba điểm $A(${v[0]};0;0), B(0;${v[1]};0), C(0;0;${v[2]})$ có phương trình:`, a: `\\frac{x}{${v[0]}}+\\frac{y}{${v[1]}}+\\frac{z}{${v[2]}}=1`, o: [`\\frac{x}{${v[0]}}+\\frac{y}{${v[1]}}+\\frac{z}{${v[2]}}=0`, `\\frac{x}{${v[1]}}+\\frac{y}{${v[0]}}+\\frac{z}{${v[2]}}=1`, `${v[0]}x+${v[1]}y+${v[2]}z=1`] };
+    },
+    // 5. Song song mặt tọa độ
+    () => {
+        let p = [U.rnz(-5,5), U.rnz(-5,5), U.rnz(-5,5)], ax = U.pick([{n:'Oxy',l:'z',i:2},{n:'Oxz',l:'y',i:1},{n:'Oyz',l:'x',i:0}]);
+        return { q: `Mặt phẳng đi qua $M(${p.join(';')})$ và song song với mặt phẳng tọa độ $( ${ax.n} )$ là:`, a: `${ax.l}=${p[ax.i]}`, o: [`${ax.l}=0`, `${ax.l}=${-p[ax.i]}`, `x+y+z=${p[ax.i]}`] };
+    },
+    // 6. Song song MP
+    () => {
+        let n = [U.rnz(-3,3), U.rnz(-3,3), U.rnz(-3,3)], d_old = U.r(-5,5), m = Math.random(), p, name;
+        if(m<0.5){ p=[U.rnz(-3,3),U.rnz(-3,3),U.rnz(-3,3)]; name=U.name(); }
+        else if(m<0.7){ p=[U.rnz(-3,3),0,U.rnz(-3,3)]; name=U.name(); }
+        else { p=[0,0,0]; name="O"; }
+        let d_new = -(n[0]*p[0]+n[1]*p[1]+n[2]*p[2]);
+        return { q: `Viết phương trình mặt phẳng qua $${name}(${p.join(';')})$ và song song với $(Q): ${U.fmt(n[0],n[1],n[2],d_old)}$`, a: U.fmt(n[0],n[1],n[2],d_new), o: [U.fmt(n[0],n[1],n[2],d_old), U.fmt(n[0],n[1],n[2],d_old+1), "x-y+z=0"] };
+    },
+    // 7. Vuông góc trục
+    () => {
+        let p = [U.r(-5,5), U.r(-5,5), U.r(-5,5)], ax = U.pick([{n:'Ox',l:'x',i:0},{n:'Oy',l:'y',i:1},{n:'Oz',l:'z',i:2}]);
+        return { q: `Mặt phẳng đi qua $N(${p.join(';')})$ và vuông góc với trục $${ax.n}$ có phương trình:`, a: `${ax.l}=${p[ax.i]}`, o: [`${ax.l}=0`, `${ax.l}=${-p[ax.i]}`, "x+y+z=0"] };
+    }
+];
+
+const typeNames = ["DẠNG 1: VECTƠ PHÁP TUYẾN","DẠNG 2: QUA ĐIỂM VÀ CÓ VTPT","DẠNG 3: MẶT PHẲNG TRUNG TRỰC","DẠNG 4: PHƯƠNG TRÌNH ĐOẠN CHẮN","DẠNG 5: SONG SONG MẶT PHẲNG TỌA ĐỘ","DẠNG 6: SONG SONG MẶT PHẲNG CHO TRƯỚC","DẠNG 7: VUÔNG GÓC TRỤC TỌA ĐỘ"];
+
+function build() {
+    const data = Lib[currentIdx]();
+    document.getElementById('type-display').innerText = typeNames[currentIdx];
+    document.getElementById('text').innerHTML = data.q;
+    document.getElementById('next-btn').style.display = "none";
+
+    // Logic chống trùng lặp đáp án
+    let pool = [data.a];
+    data.o.forEach(opt => {
+        if(opt !== data.a && !pool.includes(opt)) pool.push(opt);
+    });
+    // Nếu vẫn chưa đủ 4 câu, thêm câu nhiễu giả
+    while(pool.length < 4) pool.push("x+y+z+" + U.r(10,50) + "=0");
+    
+    pool = U.shuf(pool);
+    let labels = ['A', 'B', 'C', 'D'];
+    let html = "";
+    
+    pool.forEach((val, i) => {
+        if(val === data.a) correctLabel = labels[i];
+        html += `<button class="opt-btn" onclick="check('${labels[i]}', this)">
+                    <span class="opt-label">${labels[i]}.</span>
+                    <span>$${val}$</span>
+                 </button>`;
+    });
+    
+    document.getElementById('opts').innerHTML = html;
+    if(window.MathJax) {
+        MathJax.typesetPromise([document.getElementById('text'), document.getElementById('opts')]);
+    }
+}
+
+function check(label, btn) {
+    const all = document.querySelectorAll('.opt-btn');
+    all.forEach(b => b.disabled = true);
+    total++;
+    if(label === correctLabel) {
+        btn.classList.add('correct');
+        right++;
+    } else {
+        btn.classList.add('wrong');
+        all.forEach(b => { if(b.querySelector('.opt-label').innerText.startsWith(correctLabel)) b.classList.add('correct'); });
+    }
+    document.getElementById('total-done').innerText = total;
+    document.getElementById('right-done').innerText = right;
+    document.getElementById('next-btn').style.display = "block";
+}
+
+function nextQuestion() {
+    currentIdx = (currentIdx + 1) % Lib.length;
+    // Xóa sạch nội dung cũ để tránh lỗi render trùng
+    document.getElementById('opts').innerHTML = "";
+    document.getElementById('text').innerHTML = "Đang tải...";
+    window.scrollTo(0,0);
+    setTimeout(build, 50);
+}
+
+window.onload = build;
+</script>
+</body>
+</html>
